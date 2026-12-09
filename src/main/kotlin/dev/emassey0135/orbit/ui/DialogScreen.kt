@@ -246,9 +246,14 @@ public abstract class DialogScreen : ListScreen("", { emptyList() }, "") {
         if (lineShown) return tellLine()
         if (!toldAsDialog) return super.tellShown()
         rebuild()
-        if (!announced) reader.dialog(prompt, "", current?.line.orEmpty())
+        if (announced) return tellMoved()
         announced = true
-        tellMoved()
+        reader.dialog(prompt, "", current?.line.orEmpty())
+        // The Player's reader stops whatever it is saying at every item change, even a dialog's name, which it otherwise
+        // keeps from being cut off; so the row in hand is told as a focus with no name or role, which it says the same
+        // way ("No, 2 of 2") but after the name. Moves after that are item changes, each cutting off the last.
+        remember()
+        reader.focusChoice("", OrbitReader.ROLE_NONE, rows.size, index, current?.line.orEmpty())
     }
 
     override fun refresh(tell: Boolean) {

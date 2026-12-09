@@ -113,7 +113,8 @@ public open class ListScreen(
         reader.itemChanged(title, rows.size, index, current?.line.orEmpty())
     }
 
-    private fun remember() {
+    /** Notes the row in hand as told, so it isn't told again as it was. */
+    internal fun remember() {
         said = current?.line
         saidKey = current?.key
     }

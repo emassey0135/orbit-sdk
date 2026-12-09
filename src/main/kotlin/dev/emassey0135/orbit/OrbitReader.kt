@@ -319,6 +319,8 @@ public class OrbitReader(
         /** The log tag each key is logged under in a debuggable build: `adb logcat -s OrbitKeys`. */
         public const val KEY_TAG: String = "OrbitKeys"
 
+        /** No role: Orbit says no role word, only the name and what is in hand. */
+        public const val ROLE_NONE: Int = 0
         /** A button. */
         public const val ROLE_BUTTON: Int = 1
         /** A check box. */

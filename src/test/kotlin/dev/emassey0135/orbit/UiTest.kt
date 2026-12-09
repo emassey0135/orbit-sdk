@@ -343,7 +343,7 @@ class UiTest {
         ui.phoneKeypad = true
         var values: FormValues? = null
         ui.form("New", fields) { values = it }
-        assertEquals(listOf("dialog New", "item New 5 0 Name, x"), told.calls)
+        assertEquals(listOf("dialog New", "choice  Name, x"), told.calls)
         // The third row, the check: a digit no longer number can follow opens it at once.
         phone("3")
         assertEquals("item New 5 2 Done, checked", told.calls.last())
@@ -800,7 +800,7 @@ class UiTest {
         val done = mutableListOf<String>()
         val kept = Kept(done)
         ui.push(kept)
-        assertEquals(listOf("dialog Pick", "item Pick 4 0 Write, overdue"), told.calls)
+        assertEquals(listOf("dialog Pick", "choice  Write, overdue"), told.calls)
         phone("3")
         assertEquals("item Pick 4 2 All day, checked", told.calls.last())
         phone("2")
