@@ -68,8 +68,8 @@ public class OrbitUi(
     editOutput: EditBox.Output? = null,
     /** Runs something after a wait in milliseconds, on the main thread: a hint, what was announced. */
     private val delay: (milliseconds: Long, run: () -> Unit) -> Unit = { milliseconds, run -> main.postDelayed(Runnable { run() }, milliseconds) },
-    /** The time in milliseconds, for how long ago something was told. */
-    private val now: () -> Long = { SystemClock.uptimeMillis() },
+    /** The time in milliseconds, for how long ago something was told or typed. */
+    internal val now: () -> Long = { SystemClock.uptimeMillis() },
 ) {
     /** What every screen tells Orbit through: [reader] itself, noting when a description went to it. */
     public val reader: Reader = Telling(reader)

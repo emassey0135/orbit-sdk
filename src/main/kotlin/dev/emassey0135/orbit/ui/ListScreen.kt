@@ -8,10 +8,11 @@ import dev.emassey0135.orbit.OrbitList
  * A list, as Orbit's own are: told as a list box, each move as the item changing. Up and Down stop
  * at the ends, Tab and Shift-Tab go round, Space with L and dots 4 5 6 go to the ends ([OrbitList]);
  * Select and Dot 8 open the row in hand. Right unfolds a row that folds, else opens it; Left folds
- * it, else goes back. On the Speak a cell alone moves to the next row starting with its letter
- * ([findLetter] where the app finds rows itself), and Space (or Dot 8) with a row's [Item.letter]
- * opens it; on the Player a digit opens that row and holding star finds by letter with T9
- * ([ListFinder]).
+ * it, else goes back. On the Speak a cell alone moves to the next row starting with its letter,
+ * and letters typed within a second of each other to the row starting with them all
+ * ([ListFinder.find]; [findLetter] where the app finds rows itself), and Space (or Dot 8) with a
+ * row's [Item.letter] opens it; on the Player a digit opens that row and holding star finds by
+ * letter with T9, in the same way ([ListFinder]).
  *
  * The rows are read from [items] each time the list is shown and at each [OrbitUi.refresh], the
  * row in hand kept by its [Item.key], or put where the app holds it ([inHand]). Subclass it for a
@@ -45,6 +46,10 @@ public open class ListScreen(
     private var expecting = false
 
     private var finder: ListFinder? = null
+
+    /** The letters typed just before, and when the last of them came: a letter soon after adds to them. */
+    private var typed = ""
+    private var typedAt = 0L
 
     /** The row in hand. */
     public val current: Item? get() = rows.getOrNull(index)
@@ -149,6 +154,7 @@ public open class ListScreen(
     override fun key(key: Key): Boolean {
         if (ui.phoneKeypad && finding().phoneKey(key)) return true
         finder?.reset()
+        if (key !is Key.Cell) typed = ""
         OrbitList.target(key, index, rows.size)?.let {
             moveTo(it, byPerson = true)
             return true
@@ -170,7 +176,7 @@ public open class ListScreen(
             Key.Left -> fold(false)
             is Key.Cell -> {
                 val letter = ui.letters.of(key.dots)
-                if (letter == null) ui.refuse() else if (!findLetter(letter)) find(letter.toString())
+                if (letter == null) ui.refuse() else if (!findLetter(letter)) find(letter.toString(), ListFinder.TYPING_MS)
                 true
             }
             is Key.Chord, is Key.Enter -> when (val pressed = ui.letters.pressed(key)) {
@@ -222,14 +228,23 @@ public open class ListScreen(
         return true
     }
 
-    /** The next row starting with [letter], said again where it is the only one, else why not. */
-    private fun find(letter: String) {
-        val at = ListFinder.next(rows.map(Item::text), index, letter)
-        if (at == null) {
-            letter.firstOrNull()?.let { ui.refused(ui.words.noRowStartsWith(it.lowercaseChar())) } ?: ui.refuse()
-            return
+    /**
+     * The row starting with the letters typed within [window] of each other and [letter]
+     * ([ListFinder.find]): moved to, said again where [letter] alone finds only the row in hand,
+     * nothing said where the row in hand starts with all that was typed, else why not.
+     */
+    private fun find(letter: String, window: Long) {
+        val now = ui.now()
+        val found = ListFinder.find(rows.map(Item::text), index, if (now - typedAt < window) typed else "", letter)
+        typedAt = now
+        typed = found?.typed.orEmpty()
+        when {
+            found == null -> letter.firstOrNull()?.let { ui.refused(ui.words.noRowStartsWith(it.lowercaseChar())) } ?: ui.refuse()
+            found.at != index -> moveTo(found.at, byPerson = true)
+            // Still the row in hand: what was typed goes on finding it.
+            found.typed.length > letter.length -> {}
+            else -> tellMoved()
         }
-        if (at == index) tellMoved() else moveTo(at, byPerson = true)
     }
 
     /** Space or Dot 8 with a letter: the row of that letter opened where it stays; else not the list's. */
@@ -245,7 +260,7 @@ public open class ListScreen(
         rows = { rows.size },
         found = { text ->
             val letter = text.singleOrNull()?.lowercaseChar()
-            if (letter == null || !findLetter(letter)) find(text)
+            if (letter == null || !findLetter(letter)) find(text, ListFinder.TYPING_MS + reader.characterCommitTimeout)
         },
         opened = { at ->
             // Opened at once, as the Player's own lists do: the row is not said on the way.
