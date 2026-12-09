@@ -30,7 +30,11 @@ internal class ServiceLink<S : IInterface>(
     private val lost: () -> Unit = {},
 ) {
     private val context = context.applicationContext
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "orbit-service") }
+    /** The worker's thread, for an [ask] made on it. */
+    @Volatile
+    private var workerThread: Thread? = null
+
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "orbit-service").also { thread -> workerThread = thread } }
 
     @Volatile
     private var service: S? = null
@@ -112,7 +116,12 @@ internal class ServiceLink<S : IInterface>(
         }
     }
 
-    /** What [block] answers, asked on the worker and waited for; [fallback] if it cannot say. */
+    /**
+     * What [block] answers, asked on the worker and waited for; [fallback] if it cannot say. Asked
+     * on the worker itself, it is answered there: a service's callback made while the worker waits
+     * on that service (Orbit's reader says it is ready from inside `registerSDKCallback`) arrives on
+     * the worker, and waiting there for the worker would wait forever.
+     */
     public fun <T> ask(fallback: T, block: (S) -> T): T {
         val answer = java.util.concurrent.FutureTask {
             val s = service
@@ -124,7 +133,7 @@ internal class ServiceLink<S : IInterface>(
                 fallback
             }
         }
-        worker.execute(answer)
+        if (Thread.currentThread() === workerThread) answer.run() else worker.execute(answer)
         return answer.get()
     }
 

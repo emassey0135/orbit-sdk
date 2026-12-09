@@ -13,7 +13,7 @@ import com.orbit.screenreader.IUARTKeypadCallback
 
 /**
  * Orbit's screen reader: bound by explicit intent, every call in order on [ServiceLink]'s worker,
- * the keypad claimed under this app's own name while its window has focus.
+ * the keypad claimed under [keypadName] while its window has focus.
  *
  * Rather than speak lines, an app describes its screen ([focusList], [dialog], [contextMenu],
  * [focusEdit]…) and Orbit voices it in the person's own voice and verbosity, as it voices Orbit's
@@ -23,22 +23,35 @@ import com.orbit.screenreader.IUARTKeypadCallback
  * when the app says it speaks for itself: Satellite's hook does so for an app whose manifest has
  * `orbit.self_voicing`, and Orbit's own apps are routed by their `com.orbit.` package.
  *
+ * Orbit keeps one keypad registration for each name, and the name Orbit last heard is in front is
+ * the one its keys go to. Two readers of one app that both take keys, such as an activity and a
+ * dialog activity opened over it, each need a name of their own: under the same name, the second
+ * would replace the first's registration, and take it away as it unregistered. A reader with no
+ * name ([keypadName] null) only speaks: for a service, or anything else that never holds the keys.
+ *
  * Never #44 (`canSpeakLanguage`), which the Player lacks: the AIDL here stops before it.
  */
-public class OrbitReader(context: Context, private val listener: Listener) : Reader {
+public class OrbitReader(
+    context: Context,
+    private val listener: Listener,
+    /**
+     * The name the keypad is registered and claimed under: the app's package by default, else a
+     * name of the app's own, such as its package and a suffix. Null takes no keys: the reader only
+     * speaks, and is told when Orbit is ready and when its settings change.
+     */
+    public val keypadName: String? = context.packageName,
+) : Reader {
     /** What Orbit tells the app, each on a binder thread. */
     public interface Listener {
         /** Orbit said it is ready, on a binder thread: the screen is described now. */
         public fun readerReady()
 
-        /** A key, on a binder thread: whether it was taken. */
-        public fun key(event: KeyEvent, phoneKeypad: Boolean): Boolean
+        /** A key, on a binder thread: whether it was taken. Never called for a reader with no [keypadName]. */
+        public fun key(event: KeyEvent, phoneKeypad: Boolean): Boolean = false
 
         /** An Orbit setting changed (the braille input table); read what depends on it again. */
-        public fun settingsChanged()
+        public fun settingsChanged() {}
     }
-
-    private val packageName = context.packageName
 
     @Volatile
     private var ready = false
@@ -89,7 +102,7 @@ public class OrbitReader(context: Context, private val listener: Listener) : Rea
         connected = { service ->
             service.registerSDKCallback(sdk)
             service.registerSettingsCallback(settings)
-            service.registerKeypadCallback(packageName, keys)
+            if (keypadName != null) service.registerKeypadCallback(keypadName, keys)
             commitTimeout = runCatching { service.characterCommitTimeout }.getOrDefault(0)
             commitFeedback = runCatching { service.characterCommitFeedback }.getOrDefault(1)
         },
@@ -99,10 +112,10 @@ public class OrbitReader(context: Context, private val listener: Listener) : Rea
         },
     )
 
-    /** Taken while the window has focus: see [Claim]. */
+    /** Taken while the window has focus: see [Claim]. A reader with no [keypadName] never takes the keypad. */
     public val claim: Claim = Claim(
-        take = { link.call("notifyAppForeground") { it.notifyAppForeground(packageName) } },
-        release = { link.now("notifyAppBackground") { it.notifyAppBackground(packageName) } },
+        take = { keypadName?.let { name -> link.call("notifyAppForeground") { it.notifyAppForeground(name) } } },
+        release = { keypadName?.let { name -> link.now("notifyAppBackground") { it.notifyAppBackground(name) } } },
         needsService = true,
     )
 
@@ -123,7 +136,7 @@ public class OrbitReader(context: Context, private val listener: Listener) : Rea
 
     /** Gives the keypad back and lets the reader go. */
     public fun unbind() {
-        link.now("unregisterKeypadCallback") { it.unregisterKeypadCallback(packageName) }
+        keypadName?.let { name -> link.now("unregisterKeypadCallback") { it.unregisterKeypadCallback(name) } }
         link.now("unregisterSettingsCallback") { it.unregisterSettingsCallback(settings) }
         link.unbind()
     }
@@ -147,6 +160,22 @@ public class OrbitReader(context: Context, private val listener: Listener) : Rea
     override fun sound(id: Int): Unit = tell("playSound") { it.playSound(id) }
 
     override fun vibrate(milliseconds: Long): Unit = tell("vibrate") { it.vibrate(milliseconds) }
+
+    /**
+     * Orbit's screen reader service itself, for a call the SDK does not make ([IScreenReaderService],
+     * the AIDL in `src/main/aidl`, in Orbit's own order): [block] runs in order with everything else
+     * the reader sends, once the service is bound, whether or not Orbit has said it is ready. [what]
+     * names the call in the log if it fails; nothing runs if the service is not there.
+     */
+    public fun call(what: String, block: (IScreenReaderService) -> Unit): Unit = link.call(what, block)
+
+    /**
+     * What Orbit's screen reader service answers [block], asked in order with everything else the
+     * reader sends and waited for, so never from the main thread; [fallback] where the service is not
+     * there or the call fails. For a query the SDK does not make, as [call] is for a command. Safe
+     * from a [Listener] call, which may arrive on the thread the reader's calls run on.
+     */
+    public fun <T> ask(fallback: T, block: (IScreenReaderService) -> T): T = link.ask(fallback, block)
 
     /** The app [name] opened, [focused] what is in hand: Orbit says the app's name. */
     public fun appOpened(name: String, focused: String) {
