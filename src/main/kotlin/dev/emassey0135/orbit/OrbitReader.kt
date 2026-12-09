@@ -102,7 +102,10 @@ public class OrbitReader(
         connected = { service ->
             service.registerSDKCallback(sdk)
             service.registerSettingsCallback(settings)
-            if (keypadName != null) service.registerKeypadCallback(keypadName, keys)
+            if (keypadName != null) {
+                holders[keypadName] = this
+                service.registerKeypadCallback(keypadName, keys)
+            }
             commitTimeout = runCatching { service.characterCommitTimeout }.getOrDefault(0)
             commitFeedback = runCatching { service.characterCommitFeedback }.getOrDefault(1)
         },
@@ -134,9 +137,17 @@ public class OrbitReader(
     /** Reaches Orbit's screen reader; [Listener.readerReady] follows once it is ready. */
     public fun bind(): Unit = link.bind()
 
-    /** Gives the keypad back and lets the reader go. */
+    /**
+     * Gives the keypad back and lets the reader go. Orbit keeps one registration for each name, so the keypad is only
+     * given back if no other reader in this process has registered the name since, such as a new copy of the same
+     * activity that Android started before this one was destroyed. Giving it back would take that one's keys away, and
+     * Orbit's focus with them: Orbit clears its focus when the focused name is unregistered, and hands it to whichever
+     * app registers next.
+     */
     public fun unbind() {
-        keypadName?.let { name -> link.now("unregisterKeypadCallback") { it.unregisterKeypadCallback(name) } }
+        keypadName?.let { name ->
+            if (holders.remove(name, this)) link.now("unregisterKeypadCallback") { it.unregisterKeypadCallback(name) }
+        }
         link.now("unregisterSettingsCallback") { it.unregisterSettingsCallback(settings) }
         link.unbind()
     }
@@ -316,6 +327,9 @@ public class OrbitReader(
 
     /** Orbit's roles of what is focused, and its sounds. */
     public companion object {
+        /** Which reader in this process registered each keypad name last. */
+        private val holders = java.util.concurrent.ConcurrentHashMap<String, OrbitReader>()
+
         /** The log tag each key is logged under in a debuggable build: `adb logcat -s OrbitKeys`. */
         public const val KEY_TAG: String = "OrbitKeys"
 
