@@ -24,6 +24,16 @@ class ListsTest {
         assertNull(ListFinder.next(lines, 0, "z"))
     }
 
+    @Test fun lettersTypedTogetherFindTheRowStartingWithThemAll() {
+        val lines = listOf("Calendar", "Calculator", "Camera", "Clock", "Alarm")
+        assertEquals("a letter alone is first-letter finding", ListFinder.Found(1, "c"), ListFinder.find(lines, 0, "", "c"))
+        assertEquals("the row in hand starts with them already", ListFinder.Found(1, "ca"), ListFinder.find(lines, 1, "c", "a"))
+        assertEquals(ListFinder.Found(2, "cam"), ListFinder.find(lines, 1, "ca", "m"))
+        assertEquals("the same letter again goes on to the next", ListFinder.Found(2, "c"), ListFinder.find(lines, 1, "c", "c"))
+        assertEquals("letters no row starts with leave the last alone", ListFinder.Found(4, "a"), ListFinder.find(lines, 3, "cl", "a"))
+        assertNull(ListFinder.find(lines, 0, "ca", "z"))
+    }
+
     private class Finding(override val count: Int) : ListFinder.Host {
         val opened = mutableListOf<Int>()
         val found = mutableListOf<String>()

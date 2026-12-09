@@ -425,6 +425,57 @@ class UiTest {
         assertEquals(listOf("sound ${OrbitReader.SOUND_ERROR}", "say Nothing to undo."), told.calls)
     }
 
+    private val apps = listOf("Calendar", "Calculator", "Camera", "Clock")
+    private fun appRows() = apps.map { Item(it, it) }
+
+    @Test fun lettersTypedWithinASecondFindTheRowStartingWithThemAll() {
+        ui.list("Apps", ::appRows)
+        told.calls.clear()
+        cell('c')
+        clock += 300
+        cell('a')
+        clock += 300
+        cell('m')
+        assertEquals("the row in hand already starting with ca is not told again", listOf("item Apps 4 1 Calculator", "item Apps 4 2 Camera"), told.calls)
+        told.calls.clear()
+        clock += 1000
+        cell('c')
+        assertEquals("a letter after a pause starts again", listOf("item Apps 4 3 Clock"), told.calls)
+    }
+
+    @Test fun anotherKeyBetweenLettersStartsTheTypingAgain() {
+        ui.list("Apps", ::appRows)
+        cell('c')
+        down()
+        told.calls.clear()
+        cell('a')
+        passTime()
+        assertEquals(listOf("sound ${OrbitReader.SOUND_ERROR}", "say No row starts with a"), told.calls)
+    }
+
+    @Test fun thePlayersT9LettersAddUpWithinASecondAfterTheyAreTaken() {
+        val timer = Timer()
+        val player = OrbitUi(told, later = timer, delay = { _, run -> waiting += run }, now = { clock }).apply { readerReady() }
+        player.phoneKeypad = true
+        player.list("Apps", ::appRows)
+        fun tap(digit: String, times: Int = 1) = repeat(times) { player.key(KeyEvent(digit, KeyEvent.RELEASE, false), true) }
+        player.key(KeyEvent("*", KeyEvent.PRESS, true), true)
+        player.key(KeyEvent("*", KeyEvent.RELEASE, true), true)
+        told.calls.clear()
+        tap("2", 3)
+        timer.pass()
+        assertEquals("item Apps 4 1 Calculator", told.calls.last())
+        told.calls.clear()
+        // T9 takes a letter only after its timeout, so the next may come well over a second later.
+        clock += 1400
+        tap("2")
+        timer.pass()
+        clock += 1400
+        tap("6")
+        timer.pass()
+        assertEquals("item Apps 4 2 Camera", told.calls.last { it.startsWith("item") })
+    }
+
     @Test fun aLetterNoRowStartsWithSaysSoInTheStacksWords() {
         ui.list("Fruit", ::rows)
         told.calls.clear()

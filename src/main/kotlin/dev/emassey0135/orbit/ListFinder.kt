@@ -103,9 +103,16 @@ public class ListFinder(private val host: Host, later: T9Input.Later, private va
         if (at in 1..host.count) host.open(at - 1)
     }
 
-    /** Its timing, and finding a row by first letter. */
+    /** Where typing a letter took a list: the row [at], and the letters typed so far, [typed]. */
+    public data class Found(val at: Int, val typed: String)
+
+    /** Its timing, and finding a row by the letters it starts with. */
     public companion object {
-        /** How long a number waits for its next digit. */
+        /**
+         * How long a number waits for its next digit, and how soon a letter must follow the one
+         * before it to add to it (T9's commit timeout more, on the Player, since T9 takes a letter
+         * only once that has passed).
+         */
         public const val TYPING_MS: Long = 1000L
 
         /** Where the next of [lines] starting with [letter] is, after [from], wrapping round; null for none. */
@@ -113,6 +120,23 @@ public class ListFinder(private val host: Host, later: T9Input.Later, private va
             if (lines.isEmpty() || letter.isEmpty()) return null
             return (1..lines.size).map { Math.floorMod(from + it, lines.size) }
                 .firstOrNull { lines[it].trimStart().startsWith(letter, ignoreCase = true) }
+        }
+
+        /**
+         * Where typing [letter] takes a list from [from], [typed] being the letters typed just
+         * before it ("" for none): the row in hand if it starts with them all, else the next row
+         * that does, else the next row starting with [letter] alone ([next]); null where none starts
+         * with [letter]. So a single letter moves as first-letter finding does, the first letters of
+         * a row's text typed quickly find it, and the same letter again goes on to the next row
+         * starting with it.
+         */
+        public fun find(lines: List<String>, from: Int, typed: String, letter: String): Found? {
+            if (typed.isNotEmpty()) {
+                val longer = typed + letter
+                if (lines.getOrNull(from)?.trimStart()?.startsWith(longer, ignoreCase = true) == true) return Found(from, longer)
+                next(lines, from, longer)?.let { return Found(it, longer) }
+            }
+            return next(lines, from, letter)?.let { Found(it, letter) }
         }
     }
 }

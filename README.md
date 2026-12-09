@@ -187,7 +187,11 @@ value)` is an item of `menu`.
 ### The keys, as Orbit's own apps have them
 
 - **Lists**: Up and Down stop at the ends; Tab and Shift-Tab go round; Space with L or with dots
-  4 5 6 go to the first or last row. A letter alone moves to the next row starting with it.
+  4 5 6 go to the first or last row. A letter alone moves to the next row starting with it, as
+  in Orbit's own lists; letters typed within a second of each other move to the row starting with
+  them all, staying on the row in hand if it does, and the same letter again goes on to the next
+  row starting with it (`ListFinder.find`). An app that finds rows by its own rule (`find`) is
+  given each letter alone.
 - **Back**: Left (on a row that does not fold), Escape (Space with E or Z), Dot 7 and the Player's
   Back close the screen, unless the screen takes it (`Screen.back`). Back from the last screen
   calls `onEmpty`.
@@ -201,7 +205,8 @@ value)` is an item of `menu`.
 - **Dialogs** on the Speak are Orbit's: Tab and Shift-Tab between controls, each told in its role;
   Up and Down change a combo box or check box; Select presses.
 - **On the Player**, which has no Tab and no letters, a digit opens that row and holding star
-  finds by letter with T9, in lists and menus alike. A form's controls are the rows of a list.
+  finds by letter with T9, in lists and menus alike; in a list the letters add up as on the Speak,
+  each within a second of T9 taking the one before. A form's controls are the rows of a list.
   Lines are typed with multi-tap T9.
 
 ### Screens of your own
