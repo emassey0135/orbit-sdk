@@ -126,7 +126,11 @@ class MainActivity : Activity() {
 
 `OrbitSession` is the device for one activity: Orbit's screen reader, the Speak's braille input,
 and the keypad, which is the app's only while the activity is resumed, its window has focus and
-the reader is up. `OrbitUi.on(session)` builds the stack and wires it in. Nothing is said before
+the reader is up. Orbit keeps one keypad registration for each name, the app's package by default:
+an activity that takes keys while another of the app's own still holds a session, such as a
+dialog activity opened over it, gives its session a `keypadName` of its own (the package and a
+suffix), or it would take the keys away from the first as it closed. `OrbitUi.on(session)` builds
+the stack and wires it in. Nothing is said before
 Orbit's reader is ready; the stack tells the screen on top then.
 
 `ui.launch` runs the `suspend` asks in turn without a coroutine library. With one, call them from
@@ -322,7 +326,7 @@ For an app that draws its screens its own way.
 
 | | |
 |---|---|
-| `OrbitReader` | Orbit's screen reader. An app describes its screen and Orbit voices it: `appOpened`, `focusList`, `itemChanged`, `dialog`, `menuOpened`/`focusMenu`/`contextMenuClosed`, `focusEdit`, `focusControl`, `focusCheck`, `focusChoice`, `focusText`, `characterTyped`, `editChanged`. It also speaks, plays Orbit's sounds and vibrates. `Reader` is the same as an interface, so what is built over it can be tested with one that records. |
+| `OrbitReader` | Orbit's screen reader. An app describes its screen and Orbit voices it: `appOpened`, `focusList`, `itemChanged`, `dialog`, `menuOpened`/`focusMenu`/`contextMenuClosed`, `focusEdit`, `focusControl`, `focusCheck`, `focusChoice`, `focusText`, `characterTyped`, `editChanged`. It also speaks, plays Orbit's sounds and vibrates. `Reader` is the same as an interface, so what is built over it can be tested with one that records. Its `keypadName` is the name the keypad is registered under; with none it only speaks, for a service that tells the person something without ever holding the keys. `call` and `ask` reach Orbit's service itself (`IScreenReaderService`) for what the SDK does not cover, in order with everything else it sends. |
 | `Claim`, `KeyDelivery` | Holding the keypad only while the activity is in front, and moving a key from the binder thread to the app's. |
 | `KeyDecoder`, `Key` | The keypad callback as a key: the Speak's chords named by its user guide, the Player's digits, star, pound, Back and Menu. `BrailleLetters` gives a cell's letter. |
 | `EditBox` | An edit box like Orbit's fields: cells translated a word at a time in the person's table on the Speak, multi-tap T9 on the Player, moving by character, word and line, and the Editor's selection and clipboard. It tells the reader through an `Output`; `ReaderEditOutput` is the ready-made one. `CellBuffer` and `T9Input` are underneath. |

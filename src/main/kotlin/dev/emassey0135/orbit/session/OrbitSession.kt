@@ -33,6 +33,13 @@ public class OrbitSession(
      * other's keys.
      */
     debugKeys: String? = null,
+    /**
+     * The name the keypad is registered and claimed under ([OrbitReader.keypadName]): the app's
+     * package by default. An activity that takes keys while another of the app's own still holds a
+     * session, such as a dialog activity opened over it, needs a name of its own, such as the package
+     * and a suffix.
+     */
+    keypadName: String = activity.packageName,
 ) : OrbitReader.Listener {
     private val main = Handler(Looper.getMainLooper())
 
@@ -40,7 +47,7 @@ public class OrbitSession(
     public val context: Context = activity.applicationContext
 
     /** Orbit's screen reader: what the app describes, Orbit says in the person's voice and verbosity. */
-    public val reader: OrbitReader = OrbitReader(activity, this)
+    public val reader: OrbitReader = OrbitReader(activity, this, keypadName)
 
     /** The Speak's braille input in the person's table; not [BrailleInput.available] on the Player. */
     public val braille: BrailleInput = BrailleInput(activity)
