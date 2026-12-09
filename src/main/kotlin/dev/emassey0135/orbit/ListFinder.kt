@@ -11,7 +11,23 @@ import android.os.Looper
  * the Speak a cell is a letter already: the app finds it the same way ([next] where it has no
  * rule of its own).
  */
-public class ListFinder(private val host: Host, later: T9Input.Later, private val main: Handler = Handler(Looper.getMainLooper())) {
+public class ListFinder(
+    private val host: Host,
+    later: T9Input.Later,
+    private val main: Handler = Handler(Looper.getMainLooper()),
+    /**
+     * Whether finding by letter is on, shared by the finders that keep it together, so it lasts from one list or
+     * menu to the next until star is held again (an [dev.emassey0135.orbit.ui.OrbitUi]'s screens share one). Each
+     * finder has its own by default.
+     */
+    private val mode: Mode = Mode(),
+) {
+    /** Whether finding by letter is on, for the finders given it. */
+    public class Mode {
+        /** Whether the Player's digits type letters (T9) rather than open rows. */
+        public var letters: Boolean = false
+    }
+
     /** The list being found in, and what is said. */
     public interface Host {
         /** How many rows the list has now. */
@@ -43,8 +59,11 @@ public class ListFinder(private val host: Host, later: T9Input.Later, private va
     private val openNumber = Runnable { openNumber() }
 
     /** Whether the Player's digits type letters (T9) rather than open rows. */
-    public var letters: Boolean = false
-        private set
+    public var letters: Boolean
+        get() = mode.letters
+        private set(value) {
+            mode.letters = value
+        }
 
     private val t9 = T9Input(object : T9Input.Host {
         override fun caret(): Int = 0

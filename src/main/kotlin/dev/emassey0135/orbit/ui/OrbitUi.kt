@@ -463,6 +463,9 @@ public class OrbitUi(
         complete = complete,
     )
 
+    /** Whether finding by letter is on, for every list and menu of the stack: held star turns it over for them all. */
+    private val letterMode = ListFinder.Mode()
+
     /** The Player's finding of a row: [rows] long, [found] a letter, [opened] a row by number. */
     internal fun finder(rows: () -> Int, found: (String) -> Unit, opened: (Int) -> Unit): ListFinder = ListFinder(
         object : ListFinder.Host {
@@ -475,7 +478,7 @@ public class OrbitUi(
             override fun modeChanged(mode: T9Input.Mode) = reader.speak(orbitWords.mode(mode))
             override fun lettersChanged(on: Boolean) = say(if (on) words.lettersOn else words.lettersOff)
         },
-        later, main,
+        later, main, letterMode,
     )
 
     /** [run] once what was just told has reached Orbit's queue: speech jumps it, so a hint waits a moment. */

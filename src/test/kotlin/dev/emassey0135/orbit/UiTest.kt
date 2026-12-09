@@ -476,6 +476,35 @@ class UiTest {
         assertEquals("item Apps 4 2 Camera", told.calls.last { it.startsWith("item") })
     }
 
+    @Test fun findingByLetterStaysOnFromOneListToTheNextUntilStarIsHeldAgain() {
+        val timer = Timer()
+        val player = OrbitUi(told, later = timer, delay = { _, run -> waiting += run }, now = { clock }).apply { readerReady() }
+        player.phoneKeypad = true
+        fun key(name: String, action: Int = KeyEvent.RELEASE, long: Boolean = false, times: Int = 1) = repeat(times) { player.key(KeyEvent(name, action, long), true) }
+        fun holdStar() {
+            key("*", KeyEvent.PRESS, long = true)
+            key("*", KeyEvent.RELEASE, long = true)
+        }
+        player.list("Home", { listOf(Item("apps", "Apps", { player.list("Apps", ::appRows) })) })
+        holdStar()
+        key("OK", KeyEvent.PRESS)
+        told.calls.clear()
+        key("2", times = 3)
+        timer.pass()
+        assertEquals("the folder opened finds by letter too", "item Apps 4 1 Calculator", told.calls.last { it.startsWith("item") })
+        key("BACK", KeyEvent.PRESS)
+        key("BACK")
+        told.calls.clear()
+        key("2")
+        assertEquals("and so does the list gone back to", listOf("speak a"), told.calls)
+        timer.pass()
+        holdStar()
+        told.calls.clear()
+        key("1")
+        timer.pass()
+        assertTrue("held again, digits open rows", told.calls.any { it.startsWith("list Apps") })
+    }
+
     @Test fun aLetterNoRowStartsWithSaysSoInTheStacksWords() {
         ui.list("Fruit", ::rows)
         told.calls.clear()

@@ -208,10 +208,10 @@ value)` is an item of `menu`.
   can refuse Space for those letters and say to use Dot 8.
 - **Dialogs** on the Speak are Orbit's: Tab and Shift-Tab between controls, each told in its role;
   Up and Down change a combo box or check box; Select presses.
-- **On the Player**, which has no Tab and no letters, a digit opens that row and holding star
-  finds by letter with T9, in lists and menus alike; in a list the letters add up as on the Speak,
-  each within a second of T9 taking the one before. A form's controls are the rows of a list.
-  Lines are typed with multi-tap T9.
+- **On the Player**, which has no Tab and no letters, a digit opens that row and holding star finds
+  by letter with T9, in lists and menus alike, staying on from one to the next until star is held
+  again; in a list the letters add up as on the Speak, each within a second of T9 taking the one
+  before. A form's controls are the rows of a list. Lines are typed with multi-tap T9.
 
 ### Screens of your own
 
