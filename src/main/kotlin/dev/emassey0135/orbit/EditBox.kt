@@ -213,16 +213,25 @@ public class EditBox(
         }
         // Orbit's copy of the field follows silently, so its review commands read what is typed.
         output.syncEdit(name, buffer.display(), buffer.caret)
-        changed(buffer.display(), buffer.caret)
+        tell()
     }
+
+    /** The app told the line and where the caret is in it, after the word being typed. */
+    private fun tell() = changed(buffer.display(), buffer.shownCaret)
+
+    /**
+     * Whether the word being typed is taken in, for what works on the line as it stands; else the
+     * braille service cannot say what it is, the error tone says so, and its cells stay.
+     */
+    private fun settled(): Boolean = buffer.flush().also { if (!it) output.playError() }
 
     /** The word committed in print, then said whole: never the characters its cells echoed. */
     private fun space() {
-        val word = buffer.space()
+        val word = buffer.space() ?: return output.playError()
         val after = buffer.display()
         if (word.isEmpty() || !output.word(word)) output.typed(' ')
         output.syncEdit(name, after, buffer.caret)
-        changed(after, buffer.caret)
+        tell()
     }
 
     /** As Satellite's field: a cell off the word says what it alone makes, else its dots; a character says itself. */
@@ -231,7 +240,7 @@ public class EditBox(
         if (buffer.hasSelection) {
             buffer.deleteSelection()
             output.edited(name, buffer.display(), buffer.caret, "selection_deleted")
-            changed(buffer.display(), buffer.caret)
+            tell()
             return
         }
         val words = output.words
@@ -251,19 +260,22 @@ public class EditBox(
         output.say(words.deleted.replace("%s", gone))
         // Orbit's copy follows silently, so its review commands read what is left.
         output.syncEdit(name, buffer.display(), buffer.caret)
-        changed(buffer.display(), buffer.caret)
+        tell()
     }
 
     private fun newLine() {
+        if (!settled()) return
         buffer.newLine()
         output.say(output.words.newLine)
         output.syncEdit(name, buffer.display(), buffer.caret)
-        changed(buffer.display(), buffer.caret)
+        tell()
     }
 
     /** Up and Down in a field of several lines: Orbit says the line reached, as its Editor's do. */
     private fun moveLine(delta: Int) {
+        if (!settled()) return
         val line = buffer.moveLine(delta)
+        tell()
         if (line == null) {
             output.playError()
             output.edited(name, buffer.display(), buffer.caret, if (delta < 0) "boundary_start" else "boundary_end")
@@ -274,13 +286,17 @@ public class EditBox(
     }
 
     private fun moveLineEdge(start: Boolean) {
+        if (!settled()) return
         val line = buffer.moveLineEdge(start)
+        tell()
         output.edited(name, line, buffer.caret, "line_navigation")
         output.syncEdit(name, buffer.display(), buffer.caret)
     }
 
     private fun moveCharacter(delta: Int) {
+        if (!settled()) return
         val moved = buffer.moveCharacter(delta)
+        tell()
         if (moved == null) {
             output.playError()
             output.edited(name, buffer.display(), buffer.caret, if (delta < 0) "boundary_start" else "boundary_end")
@@ -291,7 +307,9 @@ public class EditBox(
     }
 
     private fun moveWord(delta: Int) {
+        if (!settled()) return
         val word = buffer.moveWord(delta)
+        tell()
         if (word == null) {
             output.playError()
             output.edited(name, buffer.display(), buffer.caret, if (delta < 0) "boundary_start" else "boundary_end")
@@ -305,19 +323,24 @@ public class EditBox(
      * there is no line beyond, so the error tone and the boundary are said whether it moved or not.
      */
     private fun moveEdge(start: Boolean) {
+        if (!settled()) return
         buffer.moveEdge(start)
+        tell()
         output.playError()
         output.edited(name, buffer.display(), buffer.caret, if (start) "boundary_start" else "boundary_end")
     }
 
     /** To the start or the end of the text, asked for by name (Space with L): a move, no tone. */
     private fun moveEnd(start: Boolean) {
+        if (!settled()) return
         buffer.moveEdge(start)
+        tell()
         output.edited(name, buffer.display(), buffer.caret, "cursor_moved")
     }
 
     /** The Editor's selection and clipboard commands, by the dots pressed with dot 8; false for none. */
     private fun selection(dots: Int): Boolean {
+        if (dots in SELECTING && !settled()) return true
         val words = output.words
         when (dots) {
             DOT1 -> {
@@ -357,7 +380,7 @@ public class EditBox(
     /** Orbit's copy and the app follow a change the keys made. */
     private fun edited() {
         output.syncEdit(name, buffer.display(), buffer.caret)
-        changed(buffer.display(), buffer.caret)
+        tell()
     }
 
     private fun insertChar(character: Char, position: Int, feedback: Boolean) {
@@ -369,6 +392,7 @@ public class EditBox(
 
     private fun confirm() {
         t9.commitNow()
+        if (!settled()) return
         close()
         confirmed(buffer.confirmed())
     }
@@ -400,6 +424,7 @@ public class EditBox(
         const val DOTS14 = 0b1001
         const val DOTS1346 = 0b101101
         const val DOTS1236 = 0b100111
+        val SELECTING = setOf(DOT1, DOTS12, DOTS14, DOTS1346, DOTS1236)
         const val DOTS127 = 0b1000011
         const val DOT2 = 1 shl 1
         const val DOT3 = 1 shl 2

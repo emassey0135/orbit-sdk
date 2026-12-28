@@ -11,7 +11,7 @@ package dev.emassey0135.orbit
  *
  * A selection is held as Orbit's Editor holds one: from where selection mode began to the
  * character at the caret as it ends, or the whole text. Typing, deleting or moving clears a
- * finished one.
+ * finished one; typing or deleting ends one begun too, whose start is a place in the text it changes.
  */
 public class CellBuffer(private val translate: Translator) {
     /** Orbit's liblouis service, in the person's table; null when it cannot say. */
@@ -28,6 +28,10 @@ public class CellBuffer(private val translate: Translator) {
         private set
     private var wordStart = 0
 
+    /** The caret's place in what is shown ([display]): after the word being typed, if any. */
+    public val shownCaret: Int
+        get() = if (word.isEmpty()) caret else wordStart + translate.translate(word, MODE_LIVE).orEmpty().length
+
     /** The text with the word being typed shown at its insertion point. */
     public fun display(): String {
         if (word.isEmpty()) return text.toString()
@@ -43,6 +47,7 @@ public class CellBuffer(private val translate: Translator) {
 
     /** Starts from [initial], the caret at its end. */
     public fun set(initial: String) {
+        endSelection()
         text.setLength(0)
         text.append(initial)
         word.clear()
@@ -52,7 +57,7 @@ public class CellBuffer(private val translate: Translator) {
 
     /** Adds [cell], typed at the caret: the word's cells so far, and what they make so far. */
     public fun type(cell: Int): Typed {
-        clearSelection()
+        endSelection()
         if (word.isEmpty()) wordStart = caret
         word.add(cell)
         return Typed(word.toList(), word.size - 1, translate.translate(word, MODE_LIVE).orEmpty())
@@ -68,34 +73,38 @@ public class CellBuffer(private val translate: Translator) {
     /** Pastes [pasted] at the caret, over the selection if there is one, the caret after it. */
     public fun paste(pasted: String) {
         flush()
-        extended = false
         selected()?.let { deleteSelection() }
         text.insert(caret, pasted)
         caret += pasted.length
-        clearSelection()
+        endSelection()
     }
 
-    /** Commits the word being typed, if any. */
-    public fun flush() {
-        if (word.isEmpty()) return
-        val done = translate.translate(word, MODE_COMMIT).orEmpty()
+    /**
+     * Commits the word being typed, if any. False where the braille service cannot say what its
+     * cells make: they are kept, to be committed once it can.
+     */
+    public fun flush(): Boolean {
+        if (word.isEmpty()) return true
+        val done = translate.translate(word, MODE_COMMIT) ?: return false
         text.insert(wordStart, done)
         caret = wordStart + done.length
         word.clear()
+        return true
     }
 
     /**
      * Space: the word committed as Orbit's fields commit it, its cells and the blank after them
-     * translated together, then a space after it. The word as it reads in print, or "" for none.
+     * translated together, then a space after it. The word as it reads in print, "" for none, or
+     * null where the braille service cannot say, its cells kept as they were.
      */
-    public fun space(): String {
-        clearSelection()
+    public fun space(): String? {
+        endSelection()
         if (word.isEmpty()) {
             text.insert(caret, ' ')
             caret++
             return ""
         }
-        val done = translate.translate(word + BLANK, MODE_COMMIT).orEmpty()
+        val done = translate.translate(word + BLANK, MODE_COMMIT) ?: return null
         val spaced = if (done.lastOrNull()?.isWhitespace() == true) done else "$done "
         text.insert(wordStart, spaced)
         caret = wordStart + spaced.length
@@ -105,7 +114,7 @@ public class CellBuffer(private val translate: Translator) {
 
     /** A new line in a field of several: the word committed, then the line ended. */
     public fun newLine() {
-        clearSelection()
+        endSelection()
         flush()
         text.insert(caret, '\n')
         caret++
@@ -149,7 +158,7 @@ public class CellBuffer(private val translate: Translator) {
 
     /** What deleting took: a cell off the word, a character off the text, or nothing at the start. */
     public fun backspace(): Deleted {
-        clearSelection()
+        endSelection()
         if (word.isNotEmpty()) {
             val cell = word.removeAt(word.size - 1)
             return Deleted.Cell(cell, translate.translate(listOf(cell), MODE_LIVE).orEmpty())
@@ -248,13 +257,17 @@ public class CellBuffer(private val translate: Translator) {
         val from = minOf(selectionStart, selectionEnd)
         text.delete(from, maxOf(selectionStart, selectionEnd))
         caret = from
-        extended = false
-        selectionStart = -1
-        selectionEnd = -1
+        endSelection()
     }
 
+    /** The caret moved: a finished selection is let go, one begun runs on to where it goes. */
     private fun clearSelection() {
-        if (extended) return
+        if (!extended) endSelection()
+    }
+
+    /** The text changed: no selection is left, one begun included. */
+    private fun endSelection() {
+        extended = false
         selectionStart = -1
         selectionEnd = -1
     }

@@ -237,4 +237,37 @@ class EditBoxTest {
         /** A capital sign: no character of its own. */
         const val CAPITAL = 0b100000
     }
+
+    private fun reporting(told: MutableList<Pair<String, Int>>, translate: CellBuffer.Translator) = EditBox(
+        "Task", "call ", false, output, false, translate,
+        object : T9Input.Later {
+            override fun after(milliseconds: Long, run: () -> Unit) {}
+            override fun cancel() {}
+        },
+        timeoutMs = { 500 }, commitFeedback = { 1 },
+        changed = { text, caret -> told += text to caret },
+        confirmed = { confirmedText = it },
+        cancelled = {},
+    )
+
+    @Test fun theAppIsToldTheCaretAfterTheWordBeingTypedAndWhereverItMoves() {
+        val told = mutableListOf<Pair<String, Int>>()
+        val editor = reporting(told) { cells, _ -> cells.joinToString("") { "h" } }
+        editor.key(Key.Cell(0b10011))
+        editor.key(Key.Cell(0b10011))
+        assertEquals("call hh" to 7, told.last())
+        editor.key(Key.Left)
+        assertEquals("call hh" to 6, told.last())
+        editor.key(Key.Up)
+        assertEquals("call hh" to 0, told.last())
+    }
+
+    @Test fun aWordTheBrailleServiceCannotTranslateIsNotConfirmedWithout() {
+        val editor = reporting(mutableListOf()) { _, _ -> null }
+        editor.key(Key.Cell(0b10011))
+        editor.key(Key.Space)
+        editor.key(Key.Dot8)
+        assertEquals(null, confirmedText)
+        assertEquals(2, output.calls.count { it == "error" })
+    }
 }

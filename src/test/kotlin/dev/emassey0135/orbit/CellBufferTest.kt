@@ -110,4 +110,48 @@ class CellBufferTest {
         assertEquals("xhy", buffer.display())
         assertEquals(2, buffer.caret)
     }
+
+    @Test fun deletingEndsASelectionBegunAndNotEnded() {
+        buffer.set("ten chars.")
+        assertTrue(buffer.toggleSelection())
+        repeat(6) { buffer.backspace() }
+        assertFalse("the selection's start is gone from the text", buffer.extended)
+        assertNull(buffer.selected())
+        // The keys that ended it before now begin another, from here.
+        assertTrue(buffer.toggleSelection())
+        assertFalse(buffer.toggleSelection())
+        assertNull(buffer.selected())
+        assertEquals("ten ", buffer.display())
+    }
+
+    @Test fun typingEndsASelectionBegunAndNotEnded() {
+        buffer.set("one two")
+        assertTrue(buffer.toggleSelection())
+        buffer.moveEdge(start = true)
+        buffer.type(H)
+        buffer.space()
+        assertFalse(buffer.extended)
+        assertNull(buffer.selected())
+        assertEquals("h one two", buffer.display())
+    }
+
+    @Test fun theCaretShownIsAfterTheWordBeingTyped() {
+        buffer.set("ab")
+        assertEquals(2, buffer.shownCaret)
+        buffer.type(H)
+        buffer.type(I)
+        assertEquals(4, buffer.shownCaret)
+    }
+
+    @Test fun aWordTheBrailleServiceCannotTranslateIsKeptAndCommittedOnceItCan() {
+        var away = true
+        val buffer = CellBuffer { cells, _ -> if (away) null else cells.joinToString("") { if (it == H) "h" else "" } }
+        buffer.set("a")
+        buffer.type(H)
+        assertNull("no answer", buffer.space())
+        assertFalse(buffer.flush())
+        away = false
+        assertEquals("h", buffer.space())
+        assertEquals("ah ", buffer.display())
+    }
 }
