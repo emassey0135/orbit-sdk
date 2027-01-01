@@ -3,7 +3,7 @@ plugins {
     // The API reference, as HTML (`./gradlew dokkaGenerate`, into build/dokka/html). Its version is
     // written here rather than in a catalog, so the build file is the same whether this is built on
     // its own or as a module of an app's build.
-    id("org.jetbrains.dokka") version "2.3.0"
+    id("org.jetbrains.dokka") version "2.3.1"
 }
 
 // An unofficial SDK for Orbit Research's Android devices, the Orbit Speak and the Orbit Player:
